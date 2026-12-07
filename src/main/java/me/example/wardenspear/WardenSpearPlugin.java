@@ -10,9 +10,12 @@ import org.bukkit.damage.DamageType;
 import org.bukkit.entity.*;
 import org.bukkit.event.*;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -27,6 +30,7 @@ public class WardenSpearPlugin extends JavaPlugin implements Listener, CommandEx
 
     private NamespacedKey key;
     private NamespacedKey recipeKey;
+    private boolean crafted = false; // true once the spear has been crafted (server-wide, saved in config.yml)
     private final Set<UUID> charging = new HashSet<>();
     private final Set<UUID> boomCharging = new HashSet<>();
     private final Map<UUID, Long> boomCooldown = new HashMap<>();
@@ -47,7 +51,8 @@ public class WardenSpearPlugin extends JavaPlugin implements Listener, CommandEx
         recipeKey = new NamespacedKey(this, "warden_spear_recipe");
         Bukkit.getPluginManager().registerEvents(this, this);
         getCommand("wardenspear").setExecutor(this);
-        registerRecipe();
+        crafted = getConfig().getBoolean("crafted", false);
+        if (!crafted) registerRecipe();
     }
 
     @Override
@@ -79,7 +84,35 @@ public class WardenSpearPlugin extends JavaPlugin implements Listener, CommandEx
     // Show the recipe in the recipe book when a player joins
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
-        e.getPlayer().discoverRecipe(recipeKey);
+        if (!crafted) e.getPlayer().discoverRecipe(recipeKey);
+    }
+
+    /* ---------- Only one Warden Spear can ever be crafted ---------- */
+    private boolean isOurRecipe(Recipe r) {
+        return r instanceof Keyed k && k.getKey().equals(recipeKey);
+    }
+
+    @EventHandler
+    public void onPrepareCraft(PrepareItemCraftEvent e) {
+        if (crafted && isOurRecipe(e.getRecipe())) {
+            e.getInventory().setResult(null);
+        }
+    }
+
+    @EventHandler
+    public void onCraft(CraftItemEvent e) {
+        if (!isOurRecipe(e.getRecipe())) return;
+        if (crafted) {
+            e.setCancelled(true);
+            return;
+        }
+        crafted = true;
+        getConfig().set("crafted", true);
+        saveConfig();
+        Bukkit.getScheduler().runTask(this, () -> Bukkit.removeRecipe(recipeKey));
+        Bukkit.broadcast(Component.text(
+                e.getWhoClicked().getName() + " crafted the Warden Spear! It can never be crafted again.",
+                NamedTextColor.DARK_AQUA));
     }
 
     /* ---------- Item ---------- */
