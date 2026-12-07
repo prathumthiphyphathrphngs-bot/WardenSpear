@@ -1,0 +1,14 @@
+name: WardenSpear
+version: 1.0.0
+main: me.example.wardenspear.WardenSpearPlugin
+api-version: '1.21'
+description: A Warden-themed spear with an ender dash and a sonic boom.
+commands:
+  wardenspear:
+    description: Get the Warden Spear
+    usage: /wardenspear
+    permission: wardenspear.give
+permissions:
+  wardenspear.give:
+    description: Allows getting the Warden Spear
+    default: op
